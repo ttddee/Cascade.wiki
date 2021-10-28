@@ -190,6 +190,19 @@ The file that contains the compiled shader code for this node. Since we don't ha
 
 The last line is the number of shader passes we need, in this case it is just one.
 
+***
+
+Lastly, at the bottom of the file, we add a new else if case for our new node type:
+
+```
+else if(t == NODE_TYPE_MUTE)
+{
+    return muteNodeInitProperties;
+}
+```
+
+Now the program should compile and our node should show up in the menu. We still need to create the shader logic though...
+
 # Creating a shader
 
 Shaders for Cascade are written in GLSL and can be compiled to SPIR-V for Vulkan with GlslangValidator ([https://www.khronos.org/opengles/sdk/tools/Reference-Compiler/](https://www.khronos.org/opengles/sdk/tools/Reference-Compiler/). 
