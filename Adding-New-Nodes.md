@@ -1,6 +1,6 @@
-# Defining the node
+# Defining The Node
 
-The nodes are defined in a header file with the name `nodedefinitions.h`.
+All nodes are defined in a header file with the name `nodedefinitions.h`.
 
 Let's add a new node called **Mute Node** as an example. This node lets us mute (turn black) the selected color channels.
 
@@ -203,9 +203,177 @@ else if(t == NODE_TYPE_MUTE)
 
 Now the program should compile and our node should show up in the menu. We still need to create the shader logic though...
 
-# Creating a shader
+# Creating A Shader
 
-Shaders for Cascade are written in GLSL and can be compiled to SPIR-V for Vulkan with GlslangValidator ([https://www.khronos.org/opengles/sdk/tools/Reference-Compiler/](https://www.khronos.org/opengles/sdk/tools/Reference-Compiler/). 
+Shaders for Cascade are written in GLSL and can be compiled to SPIR-V for Vulkan with GlslangValidator. Precompiled binaries of the tool can be downloaded from the [Khronos Group's Github](https://github.com/KhronosGroup/glslang/releases/tag/master-tot).
 
-(TODO: Add tutorial on how to create a shader and compile it)
+For this example I will be working on Windows 10 but the process is the same for Linux.
 
+Note: Cascade exclusively uses compute shaders for all processing. Adapting an existing fragment shader is pretty simple though.
+
+As a starting point we are using the NoOp shader. It contains the minimum viable code to get a working shader:
+
+```
+#version 430
+
+layout (local_size_x = 16, local_size_y = 16) in;
+layout (binding = 0, rgba32f) uniform readonly image2D inputImageBack;
+layout (binding = 1, rgba32f) uniform readonly image2D inputImageFront;
+layout (binding = 2, rgba32f) uniform image2D resultImage;
+
+void main()
+{   
+    ivec2 pixelCoords = ivec2(gl_GlobalInvocationID.xy);
+
+    vec4 rgba = imageLoad(inputImageBack, pixelCoords).rgba;  
+
+    imageStore(resultImage, pixelCoords, rgba);
+}
+```
+
+Let's look at it line by line again.
+
+***
+
+`#version 430`
+
+The GLSL version to be used. You can just keep this as is.
+
+***
+
+`layout (local_size_x = 16, local_size_y = 16) in;`
+
+The size of the patches of pixels the GPU processes. For more elaborate shaders this number can be optimized for speed but most of the time 16x16 is fine.
+
+***
+
+```
+layout (binding = 0, rgba32f) uniform readonly image2D inputImageBack;
+layout (binding = 1, rgba32f) uniform readonly image2D inputImageFront;
+layout (binding = 2, rgba32f) uniform image2D resultImage;
+```
+
+This binds the input and output images that exist on the GPU to the compute pipeline. Meaning it gives the shader access to those images. The Front and Back image are read-only. We will only be using the Back and the Result image for this shader. The format of the images is also defined with `rgba32f`, as in Red, Green, Blue, Alpha with 32 bits float per channel.
+
+***
+
+`void main()`
+
+The entry point for the execution of the shader.
+
+***
+
+`ivec2 pixelCoords = ivec2(gl_GlobalInvocationID.xy);`
+
+Stores the current pixel position in a two-dimensional integer-vector named `pixelCoords`. This is just for convenience.
+
+***
+
+`vec4 rgba = imageLoad(inputImageBack, pixelCoords).rgba;`
+
+Loads the RGBA components of the current pixel from `inputImageBack` into a vector named `rgba`.
+
+***
+
+`imageStore(resultImage, pixelCoords, rgba);`
+
+Stores the pixel we just loaded in the result image at the current pixel location.
+
+***
+
+Earlier I said this shader does nothing. That is not exactly true. It copies the input to the output. You just won't see anything happening.
+
+Now we see how we could do all kinds of image processing operations in this shader. But the problem is it's all hard-coded. For interaction with the GUI/user we need variables. 
+
+On every update the CPU passes a settings buffer to the GPU. That is just a bunch of numbers that get pulled from the GUI logic and updated on every frame. Here we can store our variables. Let's add the buffer, containing three values, for our three checkboxes.
+
+```
+layout(set = 0, binding = 3) uniform InputBuffer
+{
+    layout(offset = 0) float red;
+    layout(offset = 4) float green;
+    layout(offset = 8) float blue;
+} sb;
+```
+Line by line:
+
+***
+
+`layout(set = 0, binding = 3) uniform InputBuffer`
+
+Defines the buffer and assigns it to the correct binding.
+
+***
+
+```
+layout(offset = 0) float red;
+layout(offset = 4) float green;
+layout(offset = 8) float blue;
+```
+
+Our three variables. We are using floats here. The offset is the distance from the start of the buffer and makes sure the shader looks in the right place to find the correct value. Since our floats are 32 bits each the values are spaces four bytes apart.
+
+***
+
+`} sb;`
+
+We name the buffer, for later reference.
+
+***
+
+The values coming from the checkboxes are 1, if checked and 0, if not checked. So our logic could look like this:
+
+`vec4 pixel = vec4(rgba.r * sb.red, rgba.g * sb.green, rgba.b * sb.blue, rgba.a);`
+
+We take the red channel from the current pixel (`rgba.r`) and multiply it by the red value from the settings buffer (`sb.red`).
+
+If the checkbox is not checked, the result is 0 (=black). If the checkbox is checked, the result is our original value multiplied by 1 (unchanged).
+
+Finally we have to make sure the pixel we just computed gets stored to the result image:
+
+`imageStore(resultImage, pixelCoords, pixel);`
+
+Here is the entire shader:
+
+```
+#version 430
+
+layout (local_size_x = 16, local_size_y = 16) in;
+layout (binding = 0, rgba32f) uniform readonly image2D inputImageBack;
+layout (binding = 1, rgba32f) uniform readonly image2D inputImageFront;
+layout (binding = 2, rgba32f) uniform image2D resultImage;
+
+layout(set = 0, binding = 3) uniform InputBuffer
+{
+    layout(offset = 0) float red;
+    layout(offset = 4) float green;
+    layout(offset = 8) float blue;
+} sb;
+
+void main()
+{   
+    ivec2 pixelCoords = ivec2(gl_GlobalInvocationID.xy);
+
+    vec4 rgba = imageLoad(inputImageBack, pixelCoords).rgba;  
+
+    vec4 pixel = vec4(rgba.r * sb.red, rgba.g * sb.green, rgba.b * sb.blue, rgba.a);
+
+    imageStore(resultImage, pixelCoords, pixel);
+}
+```
+
+***
+
+To compile the shader we can just copy the `glslangvalidator.exe` to the folder where our shader is and run 
+
+`glslangValidator.exe -V mute.comp -o mute_comp.spv`
+
+If all goes well we should have a binary file called `mute_comp.spv`.
+
+To make it available to our program, in Qt Creator expand the `resources.qrc` file under `Resources`, right-click on `shaders` and then `Add Existing Files...`
+
+Don't forget to swap out the NoOp shader we used earlier in the file `nodedefinitions.h`, so that the line in `muteNodeInitProperties` looks like:
+
+`":/shaders/mute_comp.spv"`
+
+Now you should have a working Mute Node. Yey!
