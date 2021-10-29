@@ -207,7 +207,7 @@ Now the program should compile and our node should show up in the menu. We still
 
 Shaders for Cascade are written in GLSL and can be compiled to SPIR-V for Vulkan with GlslangValidator. Precompiled binaries of the tool can be downloaded from the [Khronos Group's Github](https://github.com/KhronosGroup/glslang/releases/tag/master-tot).
 
-For this example I will be working on Windows 10 but the process is the same for Linux.
+For this example I will be working on Windows 10, but the process is the same for Linux.
 
 Note: Cascade exclusively uses compute shaders for all processing. Adapting an existing fragment shader is pretty simple though.
 
