@@ -311,7 +311,7 @@ layout(offset = 4) float green;
 layout(offset = 8) float blue;
 ```
 
-Our three variables. We are using floats here. The offset is the distance from the start of the buffer and makes sure the shader looks in the right place to find the correct value. Since our floats are 32 bits each the values are spaces four bytes apart.
+Our three variables. We are using floats here. The offset is the distance from the start of the buffer and makes sure the shader looks in the right place to find the correct value. Since our floats are 32 bits each, the values are spaces four bytes apart.
 
 ***
 
@@ -328,6 +328,8 @@ The values coming from the checkboxes are 1, if checked and 0, if not checked. S
 We take the red channel from the current pixel (`rgba.r`) and multiply it by the red value from the settings buffer (`sb.red`).
 
 If the checkbox is not checked, the result is 0 (=black). If the checkbox is checked, the result is our original value multiplied by 1 (unchanged).
+
+We do this for all channels, except Alpha, which just gets passed through.
 
 Finally we have to make sure the pixel we just computed gets stored to the result image:
 
@@ -370,7 +372,7 @@ To compile the shader we can just copy the `glslangvalidator.exe` to the folder 
 
 If all goes well we should have a binary file called `mute_comp.spv`.
 
-To make it available to our program, in Qt Creator expand the `resources.qrc` file under `Resources`, right-click on `shaders` and then `Add Existing Files...`
+To make it available to our program, in Qt Creator, expand the `resources.qrc` file under `Resources`, right-click on `shaders` and then `Add Existing Files...`
 
 Don't forget to swap out the NoOp shader we used earlier in the file `nodedefinitions.h`, so that the line in `muteNodeInitProperties` looks like:
 
