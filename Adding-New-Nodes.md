@@ -311,7 +311,7 @@ layout(offset = 4) float green;
 layout(offset = 8) float blue;
 ```
 
-Our three variables. We are using floats here. The offset is the distance from the start of the buffer and makes sure the shader looks in the right place to find the correct value. Since our floats are 32 bits each, the values are spaces four bytes apart.
+Our three variables. We are using floats here. The offset is the distance from the start of the buffer and makes sure the shader looks in the right place to find the correct value. Since our floats are 32 bits each, the values are spaced four bytes apart.
 
 ***
 
